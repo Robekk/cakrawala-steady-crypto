@@ -221,7 +221,7 @@ def step(state):
         pos = positions.get(symbol)
         if pos:
             entry = state["entries"].get(symbol, {})
-            entry_price = entry.get("price") or float(pos.get("avg_entry_price", closes[-1]))
+            entry_price = entry.get("price") or float(pos.get("avg_cost") or pos.get("avg_entry_price") or closes[-1])
             peak = max(entry.get("peak", entry_price), closes[-1])
             entry.update({"price": entry_price, "peak": peak,
                           "since": entry.get("since", int(now.timestamp()))})
