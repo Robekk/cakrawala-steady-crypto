@@ -13,7 +13,7 @@ Strategy, tuned for MPPM(gamma=10) over two 12-hour UTC splits:
     for that split (locking a similar positive split return is what MPPM
     rewards); down >= 0.80% in a split also flattens and stops.
   * Fill guard: from 10h before the deadline, if accepted race orders are
-    below 14, tiny 0.1%-notional BTC round trips top the count up so the
+    below 16, tiny 0.1%-notional BTC round trips top the count up so the
     window_fills >= 10 gate is met without meaningful risk.
   * Every race order is tagged mf1.<commit8>.<n> with a monotone counter
     persisted in the state file, so restarts never reuse an id.
@@ -263,16 +263,16 @@ def step(state):
 
     # Fill-count guard: guarantee the >=10 window fills gate.
     hours_left = (DEADLINE - now).total_seconds() / 3600
-    if hours_left < 11 and not positions:
+    if hours_left < 12 and not positions:
         try:
             race_orders = accepted_race_orders()
             fills = sum(1 for o in race_orders if float(o.get("filled_qty") or 0) > 0)
         except Exception as exc:
             log("orders check error", exc)
             fills = 99
-        if fills < 14 and "BTC-USD" in prices:
+        if fills < 16 and "BTC-USD" in prices:
             notional = max(equity * 0.001, prices["BTC-USD"] * MIN_QTY["BTC-USD"] * 2)
-            log(f"fill guard: fills={fills} <14, micro round trip ${notional:.0f}")
+            log(f"fill guard: fills={fills} <16, micro round trip ${notional:.0f}")
             place_order(state, "BTC-USD", "buy", notional=notional)
             time.sleep(20)
             pos = positions_map().get("BTC-USD")
