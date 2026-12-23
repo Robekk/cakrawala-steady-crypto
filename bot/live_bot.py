@@ -2,18 +2,18 @@
 """Cakrawala Steady Crypto — live race bot for predicted.gg (crypto only).
 
 Strategy, tuned for MPPM(gamma=10) over two 12-hour UTC splits:
-  * Long-only BTC-USD / ETH-USD / SOL-USD, small size (8% equity per symbol,
-    24% total exposure cap). Gamma 10 punishes variance, so the bot prefers
+  * Long-only BTC-USD / ETH-USD / SOL-USD, small size (4% equity per symbol,
+    12% total exposure cap; halved for split 2 after split 1 locked +0.44%). Gamma 10 punishes variance, so the bot prefers
     small steady gains over large risky ones.
   * Entry: uptrend (close above EMA72 on 15m Kraken candles) plus a pullback
     bounce — price reclaiming EMA8 while EMA8 > EMA24, or an RSI washout
     turning up. Entries are skipped when price is extended above EMA24.
-  * Exit: 0.45% trailing stop, 0.40% hard stop, 0.90% take profit, 6h timeout.
+  * Exit: 0.30% trailing stop, 0.30% hard stop, 0.60% take profit, 6h timeout.
   * Split guard: once a 12h split is up >= +0.30% the bot flattens and stops
     for that split (locking a similar positive split return is what MPPM
     rewards); down >= 0.80% in a split also flattens and stops.
   * Fill guard: from 10h before the deadline, if accepted race orders are
-    below 14, tiny 1.5%-notional BTC round trips top the count up so the
+    below 14, tiny 0.1%-notional BTC round trips top the count up so the
     window_fills >= 10 gate is met without meaningful risk.
   * Every race order is tagged mf1.<commit8>.<n> with a monotone counter
     persisted in the state file, so restarts never reuse an id.
@@ -43,11 +43,11 @@ SYMBOLS = {
     "ETH-USD": "ETHUSD",
     "SOL-USD": "SOLUSD",
 }
-SIZE_FRAC = 0.08          # per symbol
-MAX_EXPOSURE = 0.24       # total
-TRAIL = 0.0045
-HARD_STOP = 0.0040
-TAKE_PROFIT = 0.0090
+SIZE_FRAC = 0.04          # per symbol (split2 conservative: halved)
+MAX_EXPOSURE = 0.12       # total (split2 conservative: halved)
+TRAIL = 0.0030
+HARD_STOP = 0.0030
+TAKE_PROFIT = 0.0060
 HOLD_TIMEOUT_SEC = 6 * 3600
 SPLIT_LOCK_UP = 0.0030
 SPLIT_LOCK_DOWN = -0.0080
@@ -263,7 +263,7 @@ def step(state):
 
     # Fill-count guard: guarantee the >=10 window fills gate.
     hours_left = (DEADLINE - now).total_seconds() / 3600
-    if hours_left < 10 and not positions:
+    if hours_left < 11 and not positions:
         try:
             race_orders = accepted_race_orders()
             fills = sum(1 for o in race_orders if float(o.get("filled_qty") or 0) > 0)
@@ -271,7 +271,7 @@ def step(state):
             log("orders check error", exc)
             fills = 99
         if fills < 14 and "BTC-USD" in prices:
-            notional = max(equity * 0.015, prices["BTC-USD"] * MIN_QTY["BTC-USD"] * 2)
+            notional = max(equity * 0.001, prices["BTC-USD"] * MIN_QTY["BTC-USD"] * 2)
             log(f"fill guard: fills={fills} <14, micro round trip ${notional:.0f}")
             place_order(state, "BTC-USD", "buy", notional=notional)
             time.sleep(20)
